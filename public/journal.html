@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Journal — Habit Tracker</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Daily Journal</h1>
+      <p class="sub">Entries are saved in your browser for each date.</p>
+    </header>
+
+    <main>
+      <section class="panel">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;">
+          <a class="btn-link" href="index.html">◀ Back</a>
+          <div id="current-date" style="font-weight:600"></div>
+        </div>
+
+        <form id="journal-form">
+          <div class="inputs">
+            <div class="col">
+              <label>3 Wins</label>
+              <input class="win" placeholder="Win 1" />
+              <input class="win" placeholder="Win 2" />
+              <input class="win" placeholder="Win 3" />
+            </div>
+            <div class="col">
+              <label>3 Tasks for Tomorrow</label>
+              <input class="task" placeholder="Task 1" />
+              <input class="task" placeholder="Task 2" />
+              <input class="task" placeholder="Task 3" />
+            </div>
+          </div>
+          <div class="journal-actions">
+            <button type="button" id="save-journal">Save Journal</button>
+            <button type="button" id="clear-journal">Clear</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <footer>
+      <small>Saved locally in your browser. No server required.</small>
+    </footer>
+  </div>
+
+  <script src="journal.js"></script>
+</body>
+</html>

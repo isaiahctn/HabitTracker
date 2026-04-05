@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Habit Tracker & Journal</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Habit Tracker & Journal</h1>
+      <p class="sub">Simple, minimal, local-first — inspired by Notion.</p>
+    </header>
+
+    <main>
+      <section class="panel" id="habit-panel">
+        <div class="panel-head">
+          <h2>Habit Tracker</h2>
+          <div class="panel-actions">
+            <a class="btn-link" href="journal.html">Open Journal</a>
+          </div>
+        </div>
+
+        <div class="controls row">
+          <button id="prev-month" title="Previous month">◀</button>
+          <input id="month-picker" type="month" />
+          <button id="next-month" title="Next month">▶</button>
+          <div style="margin-left:auto;">
+            <button id="open-add-habit" class="btn-link">Add Habit</button>
+          </div>
+        </div>
+
+        <div class="table-wrap" id="habit-grid-wrap">
+          <!-- Grid will be rendered here -->
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <small>Saved locally in your browser. No server required.</small>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

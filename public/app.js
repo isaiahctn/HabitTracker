@@ -5,6 +5,20 @@
 const HABITS_KEY = 'habits_v1';
 const JOURNAL_PREFIX = 'journal:'; // full key will be journal:YYYY-MM-DD
 
+// --- Supabase initialization (optional) ---
+const SUPABASE_URL = 'https://sjbeeoklbjsneczkffoo.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNqYmVlb2tsYmpzbmVjemtmZm9vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU1MDM2OTIsImV4cCI6MjA5MTA3OTY5Mn0.v0u_H2b00PPK_iw3zBJCC1msd1XGU3JF79_NAn6CBuQ';
+let supabaseClient = null;
+try{
+  if(typeof supabase !== 'undefined' && SUPABASE_URL && SUPABASE_ANON_KEY){
+    supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    window.supabaseClient = supabaseClient; // expose for debugging
+    console.log('Supabase client initialized');
+  } else if(typeof supabase !== 'undefined'){
+    console.log('Supabase library loaded — set SUPABASE_URL and SUPABASE_ANON_KEY in app.js to initialize client.');
+  }
+}catch(e){ console.warn('Error initializing Supabase client', e); }
+
 // In-memory state
 let habits = [];
 
@@ -32,38 +46,117 @@ function isoDateFromDay(day){
 
 const localTodayISO = localISO(new Date());
 
-// Load habits array from localStorage
-function loadHabits(){
-  const raw = localStorage.getItem(HABITS_KEY);
-  habits = raw ? JSON.parse(raw) : [];
+// Load habits array from localStorage or Supabase
+async function loadHabits(){
+  if(!supabaseClient){
+    const raw = localStorage.getItem(HABITS_KEY);
+    habits = raw ? JSON.parse(raw) : [];
+    return;
+  }
+
+  // load from Supabase: habits and their completions
+  try{
+    const { data: habitRows, error: habitErr } = await supabaseClient
+      .from('habits')
+      .select('id,name,type')
+      .order('id', { ascending: false });
+    if(habitErr){ console.warn('Error loading habits from supabase', habitErr); habits = []; return; }
+
+    const ids = habitRows.map(r => r.id);
+    let compRows = [];
+    if(ids.length){
+      const { data: comps, error: compErr } = await supabaseClient
+        .from('habit_completions')
+        .select('habit_id,entry_date')
+        .in('habit_id', ids);
+      if(compErr) console.warn('Error loading completions', compErr);
+      compRows = comps || [];
+    }
+
+    // build in-memory habits array
+    habits = habitRows.map(r => ({ id: String(r.id), name: r.name, type: r.type || 'other', completions: {} }));
+    compRows.forEach(c => {
+      const h = habits.find(x => x.id === String(c.habit_id));
+      if(!h) return;
+      // entry_date is expected as YYYY-MM-DD
+      const key = (typeof c.entry_date === 'string') ? c.entry_date : localISO(new Date(c.entry_date));
+      h.completions = h.completions || {};
+      h.completions[key] = true;
+    });
+  }catch(e){ console.error('loadHabits error', e); habits = []; }
 }
 
-// Save habits array to localStorage
+// Save habits array to localStorage (no-op when using Supabase)
 function saveHabits(){
-  localStorage.setItem(HABITS_KEY, JSON.stringify(habits));
+  if(!supabaseClient){
+    localStorage.setItem(HABITS_KEY, JSON.stringify(habits));
+  } else {
+    // persisted directly through Supabase operations
+  }
 }
 
 // Create a new habit and persist
 // Create a new habit and persist (type optional)
-function addHabit(name, type){
-  const habit = { id: Date.now().toString(), name: name.trim(), type: type || 'other', completions: {} };
-  habits.unshift(habit);
-  saveHabits();
-  renderHabitsGrid();
+async function addHabit(name, type){
+  if(!supabaseClient){
+    const habit = { id: Date.now().toString(), name: name.trim(), type: type || 'other', completions: {} };
+    habits.unshift(habit);
+    saveHabits();
+    renderHabitsGrid();
+    return;
+  }
+
+  try{
+    const { data, error } = await supabaseClient
+      .from('habits')
+      .insert({ name: name.trim(), type: type || 'other' })
+      .select()
+      .single();
+    if(error){ console.warn('Error inserting habit', error); return; }
+    const habit = { id: String(data.id), name: data.name, type: data.type || 'other', completions: {} };
+    habits.unshift(habit);
+    renderHabitsGrid();
+  }catch(e){ console.error('addHabit error', e); }
 }
 
 // Toggle completion for a habit on a specific ISO date
-function toggleCompletion(habitId, isoDate){
+async function toggleCompletion(habitId, isoDate){
   const h = habits.find(x => x.id === habitId);
   if(!h) return;
-  if(h.completions && h.completions[isoDate]){
-    delete h.completions[isoDate];
-  } else {
-    h.completions = h.completions || {};
-    h.completions[isoDate] = true;
+
+  if(!supabaseClient){
+    if(h.completions && h.completions[isoDate]){
+      delete h.completions[isoDate];
+    } else {
+      h.completions = h.completions || {};
+      h.completions[isoDate] = true;
+    }
+    saveHabits();
+    updateHabitRow(habitId);
+    return;
   }
-  saveHabits();
-  updateHabitRow(habitId);
+
+  try{
+    const exists = h.completions && h.completions[isoDate];
+    if(exists){
+      const { error } = await supabaseClient
+        .from('habit_completions')
+        .delete()
+        .match({ habit_id: Number(habitId), entry_date: isoDate });
+      if(error) console.warn('Error deleting completion', error);
+      delete h.completions[isoDate];
+    } else {
+      const { data, error } = await supabaseClient
+        .from('habit_completions')
+        .insert({ habit_id: Number(habitId), entry_date: isoDate })
+        .select()
+        .single();
+      if(error) console.warn('Error inserting completion', error);
+      h.completions = h.completions || {};
+      h.completions[isoDate] = true;
+    }
+    updateHabitRow(habitId);
+  }catch(e){ console.error('toggleCompletion error', e); }
 }
 
 // Compute current streak ending today for a habit (counts consecutive days before and including today)
@@ -330,31 +423,6 @@ function init(){
       const id = target.dataset.habitId;
       console.log('edit-btn clicked', id);
       if(id) openHabitModal({ mode: 'edit', habitId: id });
-      return;
-    }
-
-    // modal Save
-    if(target.id === 'habit-save'){
-      e.stopPropagation();
-      console.log('habit-save clicked');
-      const name = inputName.value.trim();
-      const type = selectType.value;
-      if(!name){ alert('Please enter a habit name'); inputName.focus(); return; }
-      if(editingId){
-        const h = habits.find(x => x.id === editingId);
-        if(h){ h.name = name; h.type = type; saveHabits(); renderHabitsGrid(); }
-      } else {
-        addHabit(name, type);
-      }
-      closeHabitModal();
-      return;
-    }
-
-    // modal Cancel
-    if(target.id === 'habit-cancel'){
-      e.stopPropagation();
-      console.log('habit-cancel clicked');
-      closeHabitModal();
       return;
     }
   });

@@ -17,10 +17,20 @@ function daysInCurrentMonth(){
   return new Date(currentYear, currentMonth + 1, 0).getDate();
 }
 
+// Produce a local YYYY-MM-DD string (avoids timezone offsets from toISOString)
+function localISO(d){
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+
 function isoDateFromDay(day){
   const d = new Date(currentYear, currentMonth, day);
-  return d.toISOString().slice(0,10);
+  return localISO(d);
 }
+
+const localTodayISO = localISO(new Date());
 
 // Load habits array from localStorage
 function loadHabits(){
@@ -34,8 +44,9 @@ function saveHabits(){
 }
 
 // Create a new habit and persist
-function addHabit(name){
-  const habit = { id: Date.now().toString(), name: name.trim(), completions: {} };
+// Create a new habit and persist (type optional)
+function addHabit(name, type){
+  const habit = { id: Date.now().toString(), name: name.trim(), type: type || 'other', completions: {} };
   habits.unshift(habit);
   saveHabits();
   renderHabitsGrid();
@@ -59,9 +70,9 @@ function toggleCompletion(habitId, isoDate){
 function computeStreak(habit){
   let streak = 0;
   let cursor = new Date();
-  // iterate backwards while completion exists
+  // iterate backwards while completion exists (use localISO keys)
   while(true){
-    const key = cursor.toISOString().slice(0,10);
+    const key = localISO(cursor);
     if(habit.completions && habit.completions[key]){ streak++; }
     else break;
     cursor.setDate(cursor.getDate() - 1);
@@ -89,7 +100,7 @@ function renderHabitsGrid(){
     th.textContent = d;
     const iso = isoDateFromDay(d);
     // highlight today's column only when same month/year
-    if(iso === today.toISOString().slice(0,10)) th.classList.add('today');
+    if(iso === localTodayISO) th.classList.add('today');
     headRow.appendChild(th);
   }
   thead.appendChild(headRow);
@@ -101,9 +112,23 @@ function renderHabitsGrid(){
 
     const nameTd = document.createElement('td');
     nameTd.className = 'name';
+
     const spanName = document.createElement('span');
     spanName.textContent = h.name;
     nameTd.appendChild(spanName);
+    const typeTag = document.createElement('span');
+    typeTag.className = 'type-tag';
+    typeTag.textContent = h.type || 'other';
+    nameTd.appendChild(typeTag);
+
+    // edit button (appears on row hover) - dataset used, click handled via delegated listener
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'edit-btn';
+    editBtn.title = 'Edit habit';
+    editBtn.innerHTML = '✎';
+    editBtn.dataset.habitId = h.id;
+    nameTd.appendChild(editBtn);
 
     const streak = computeStreak(h);
     const s = document.createElement('span');
@@ -119,7 +144,7 @@ function renderHabitsGrid(){
       td.dataset.date = iso;
       td.dataset.habitId = h.id;
       if(h.completions && h.completions[iso]) td.classList.add('checked');
-      if(iso === today.toISOString().slice(0,10)) td.classList.add('today');
+      if(iso === localTodayISO) td.classList.add('today');
       td.addEventListener('click', () => toggleCompletion(h.id, iso));
       tr.appendChild(td);
     }
@@ -161,85 +186,198 @@ function journalKeyForDate(dateStr){
   return JOURNAL_PREFIX + dateStr;
 }
 
-function saveJournal(){
-  const dateStr = today.toISOString().slice(0,10);
-  const wins = Array.from(document.querySelectorAll('input.win')).map(i => i.value.trim()).filter(Boolean);
-  const tasks = Array.from(document.querySelectorAll('input.task')).map(i => i.value.trim()).filter(Boolean);
-  const payload = { wins, tasks, savedAt: new Date().toISOString() };
-  localStorage.setItem(journalKeyForDate(dateStr), JSON.stringify(payload));
-  alert('Journal saved locally');
-}
-
 function loadJournal(){
-  const dateStr = today.toISOString().slice(0,10);
-  document.getElementById('current-date').textContent = new Date().toLocaleDateString(undefined, {weekday:'long', year:'numeric', month:'short', day:'numeric'});
+  const dateStr = localTodayISO;
+
+  const dateEl = document.getElementById('current-date');
+  if(!dateEl) return; // ✅ prevents crash on index.html
+
+  dateEl.textContent = new Date().toLocaleDateString(undefined, {
+    weekday:'long', year:'numeric', month:'short', day:'numeric'
+  });
+
   const raw = localStorage.getItem(journalKeyForDate(dateStr));
   if(!raw) return;
+
   try{
     const data = JSON.parse(raw);
     const wins = data.wins || [];
     const tasks = data.tasks || [];
+
     const winInputs = document.querySelectorAll('input.win');
     winInputs.forEach((inp, i) => inp.value = wins[i] || '');
+
     const taskInputs = document.querySelectorAll('input.task');
     taskInputs.forEach((inp, i) => inp.value = tasks[i] || '');
-  }catch(e){console.error('Error loading journal', e)}
-}
-
-function clearJournal(){
-  const dateStr = today.toISOString().slice(0,10);
-  localStorage.removeItem(journalKeyForDate(dateStr));
-  document.querySelectorAll('input.win, input.task').forEach(i => i.value = '');
+  }catch(e){
+    console.error('Error loading journal', e);
+  }
 }
 
 // Setup event handlers
 function init(){
+  console.log('habit app init');
+  // trace clicks for debugging (remove later)
+  document.body.addEventListener('click', (e) => {
+    // only log clicks that occur on buttons/controls for brevity
+    const tgt = e.target;
+    if(tgt && (tgt.tagName === 'BUTTON' || tgt.classList && tgt.classList.contains('btn-link') || tgt.classList && tgt.classList.contains('edit-btn'))){
+      console.log('click-trace:', tgt.tagName, tgt.id || tgt.className, tgt);
+    }
+  }, {capture:true});
   loadHabits();
   renderHabitsGrid();
   loadJournal();
 
   // Add habit via button + prompt (simpler UX)
+ document.addEventListener('DOMContentLoaded', () => {
   const addBtn = document.getElementById('open-add-habit');
   if(addBtn){
     addBtn.addEventListener('click', () => {
-      const val = prompt('Enter a new habit name (e.g. Meditate):');
-      if(!val) return;
-      const trimmed = val.trim();
-      if(!trimmed) return;
-      addHabit(trimmed);
+      console.log('addBtn clicked');
+      try{ openHabitModal({ mode: 'add' }); }
+      catch(err){ console.error('openHabitModal error', err); }
     });
   }
+});
 
-  // Month picker and navigation
+  // Month picker and navigation (guarded)
   const monthPicker = document.getElementById('month-picker');
-  function updateMonthPicker(){
-    const pad = (n) => n.toString().padStart(2,'0');
-    monthPicker.value = `${currentYear}-${pad(currentMonth+1)}`;
+  if(monthPicker){
+    function updateMonthPicker(){
+      const pad = (n) => n.toString().padStart(2,'0');
+      monthPicker.value = `${currentYear}-${pad(currentMonth+1)}`;
+    }
+
+    const prev = document.getElementById('prev-month');
+    const next = document.getElementById('next-month');
+    if(prev) prev.addEventListener('click', () => {
+      console.log('prev-month clicked');
+      currentMonth--;
+      if(currentMonth < 0){ currentMonth = 11; currentYear--; }
+      updateMonthPicker();
+      renderHabitsGrid();
+    });
+    if(next) next.addEventListener('click', () => {
+      console.log('next-month clicked');
+      currentMonth++;
+      if(currentMonth > 11){ currentMonth = 0; currentYear++; }
+      updateMonthPicker();
+      renderHabitsGrid();
+    });
+
+    monthPicker.addEventListener('change', (e) => {
+      const [y,m] = e.target.value.split('-').map(Number);
+      if(!y || !m) return;
+      currentYear = y; currentMonth = m - 1;
+      renderHabitsGrid();
+    });
+    updateMonthPicker();
+  } else {
+    console.warn('month-picker not found in DOM');
   }
-
-  document.getElementById('prev-month').addEventListener('click', () => {
-    currentMonth--;
-    if(currentMonth < 0){ currentMonth = 11; currentYear--; }
-    updateMonthPicker();
-    renderHabitsGrid();
-  });
-  document.getElementById('next-month').addEventListener('click', () => {
-    currentMonth++;
-    if(currentMonth > 11){ currentMonth = 0; currentYear++; }
-    updateMonthPicker();
-    renderHabitsGrid();
-  });
-
-  monthPicker.addEventListener('change', (e) => {
-    const [y,m] = e.target.value.split('-').map(Number);
-    if(!y || !m) return;
-    currentYear = y; currentMonth = m - 1;
-    renderHabitsGrid();
-  });
-  updateMonthPicker();
 
   // Journal buttons
   // (journal buttons removed from this page)
+
+  // Modal elements
+  const modal = document.getElementById('habit-modal');
+  const inputName = document.getElementById('habit-name-input');
+  const selectType = document.getElementById('habit-type-select');
+  const saveBtn = document.getElementById('habit-save');
+  const cancelBtn = document.getElementById('habit-cancel');
+  let editingId = null;
+
+  function openHabitModal({mode, habitId} = {mode:'add'}){
+    modal.setAttribute('aria-hidden','false');
+    if(mode === 'edit' && habitId){
+      const h = habits.find(x => x.id === habitId);
+      if(h){ inputName.value = h.name; selectType.value = h.type || 'other'; editingId = habitId; document.getElementById('modal-title').textContent = 'Edit Habit'; }
+    } else {
+      inputName.value = '';
+      selectType.value = 'exercise';
+      editingId = null;
+      document.getElementById('modal-title').textContent = 'Add Habit';
+    }
+    inputName.focus();
+  }
+
+  // expose for debugging/testing from console
+  window.openHabitModal = function(opts){
+    try{ openHabitModal(opts); }
+    catch(e){ console.error('openHabitModal(exposed) error', e); }
+  };
+
+  function closeHabitModal(){ modal.setAttribute('aria-hidden','true'); editingId = null; }
+
+  // delegated click handler for edit buttons (works even though buttons are created earlier)
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    if(!target) return;
+
+    // delegated add button (covers cases where direct listener doesn't fire)
+    const addBtnEl = e.target.closest && e.target.closest('#open-add-habit');
+    if(addBtnEl){
+      console.log('delegated addBtn clicked');
+      try{ openHabitModal({ mode: 'add' }); }
+      catch(err){ console.error('openHabitModal error', err); }
+      return;
+    }
+
+    // edit button (pencil)
+    if(target.classList && target.classList.contains('edit-btn')){
+      e.stopPropagation();
+      const id = target.dataset.habitId;
+      console.log('edit-btn clicked', id);
+      if(id) openHabitModal({ mode: 'edit', habitId: id });
+      return;
+    }
+
+    // modal Save
+    if(target.id === 'habit-save'){
+      e.stopPropagation();
+      console.log('habit-save clicked');
+      const name = inputName.value.trim();
+      const type = selectType.value;
+      if(!name){ alert('Please enter a habit name'); inputName.focus(); return; }
+      if(editingId){
+        const h = habits.find(x => x.id === editingId);
+        if(h){ h.name = name; h.type = type; saveHabits(); renderHabitsGrid(); }
+      } else {
+        addHabit(name, type);
+      }
+      closeHabitModal();
+      return;
+    }
+
+    // modal Cancel
+    if(target.id === 'habit-cancel'){
+      e.stopPropagation();
+      console.log('habit-cancel clicked');
+      closeHabitModal();
+      return;
+    }
+  });
+
+  saveBtn.addEventListener('click', () => {
+    const name = inputName.value.trim();
+    const type = selectType.value;
+    if(!name){ alert('Please enter a habit name'); inputName.focus(); return; }
+    if(editingId){
+      const h = habits.find(x => x.id === editingId);
+      if(h){ h.name = name; h.type = type; saveHabits(); renderHabitsGrid(); }
+    } else {
+      addHabit(name, type);
+    }
+    closeHabitModal();
+  });
+
+  cancelBtn.addEventListener('click', () => { closeHabitModal(); });
+
+  // close with Escape
+  document.addEventListener('keydown', (e) => {
+    if(e.key === 'Escape' && modal && modal.getAttribute('aria-hidden') === 'false') closeHabitModal();
+  });
 }
 
 // Initialize when DOM ready

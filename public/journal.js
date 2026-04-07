@@ -1,7 +1,13 @@
 // journal.js - minimal journal load/save for a selected date
 const JOURNAL_PREFIX = 'journal:';
 const todayDate = new Date();
-const dateKey = todayDate.toISOString().slice(0,10);
+function localISO(d){
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2,'0');
+  const day = String(d.getDate()).padStart(2,'0');
+  return `${y}-${m}-${day}`;
+}
+const dateKey = localISO(todayDate);
 
 function journalKeyForDate(dateStr){ return JOURNAL_PREFIX + dateStr; }
 

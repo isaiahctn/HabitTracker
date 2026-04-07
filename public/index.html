@@ -26,7 +26,7 @@
           <button id="prev-month" title="Previous month">◀</button>
           <input id="month-picker" type="month" />
           <button id="next-month" title="Next month">▶</button>
-          <div style="margin-left:auto;">
+          <div class="ml-auto">
             <button id="open-add-habit" class="btn-link">Add Habit</button>
           </div>
         </div>
@@ -43,5 +43,29 @@
   </div>
 
   <script src="app.js"></script>
+  <!-- Habit modal -->
+  <div id="habit-modal" class="modal" aria-hidden="true">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <h3 id="modal-title">Add Habit</h3>
+      <div class="modal-body">
+        <label>Habit name
+          <input id="habit-name-input" placeholder="e.g. Meditate" maxlength="80" />
+        </label>
+        <label>Type
+          <select id="habit-type-select">
+            <option value="exercise">Exercise</option>
+            <option value="cleaning">Cleaning</option>
+            <option value="meditation">Meditation</option>
+            <option value="reading">Reading</option>
+            <option value="other">Other</option>
+          </select>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button id="habit-save" class="btn-link">Save</button>
+        <button id="habit-cancel" class="btn-link">Cancel</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

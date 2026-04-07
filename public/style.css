@@ -30,9 +30,16 @@ main{display:grid;grid-template-columns:1fr;gap:20px}
 .row button{padding:8px 12px;border-radius:8px;border:none;background:#111;color:#fff}
 .panel-head{display:flex;align-items:center;gap:12px}
 .panel-head .panel-actions{margin-left:auto}
-.btn-link{display:inline-block;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:transparent;text-decoration:none;color:inherit}
-.controls{align-items:center}
-.controls button{padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:#fff}
+.btn-link{display:inline-block;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:#111;text-decoration:none;color:#fff}
+.controls{align-items:center;position:relative;z-index:1000}
+.btn-link{cursor:pointer}
+.controls .btn-link, .controls button{z-index:1001;position:relative;pointer-events:auto}
+.table-wrap{overflow:auto;border-radius:8px;position:relative;z-index:1}
+
+/* helper utilities moved from inline styles */
+.ml-auto{margin-left:auto}
+.toolbar{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.date-strong{font-weight:600}
 .table-wrap{overflow:auto;border-radius:8px}
 table{border-collapse:collapse;width:100%}
 th,td{padding:6px 8px;border-bottom:1px solid var(--border);text-align:center;font-size:12px}
@@ -42,6 +49,10 @@ td.name{ text-align:left; font-weight:500; white-space:nowrap; width:200px}
 .cell.checked{background:linear-gradient(90deg,var(--accent),#27b85a);color:#fff}
 .cell.today{box-shadow:inset 0 0 0 2px rgba(34,197,94,0.12)}
 .streak{font-size:11px;color:var(--muted);margin-left:8px}
+.name{position:relative}
+.edit-btn{opacity:0;transform-origin:center;transition:opacity .12s ease;cursor:pointer;border:none;background:transparent;padding:4px 6px;margin-left:8px;border-radius:6px}
+tr:hover .edit-btn{opacity:1}
+.edit-btn:hover{background:rgba(0,0,0,0.06)}
 .date-line{color:var(--muted);font-size:14px;margin-bottom:8px}
 .inputs{display:flex;gap:20px}
 .inputs .col{flex:1}
@@ -51,6 +62,18 @@ td.name{ text-align:left; font-weight:500; white-space:nowrap; width:200px}
 .journal-actions button{padding:8px 12px;border-radius:8px;border:none;background:#111;color:#fff}
 footer{margin-top:14px;text-align:center;color:var(--muted)}
 
+/* modal */
+.modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(8,12,20,0.35);z-index:2001}
+.modal[aria-hidden="false"]{display:flex}
+.modal-content{background:var(--panel);padding:18px;border-radius:12px;min-width:320px;max-width:420px;border:1px solid var(--border);z-index:2002}
+.modal-body{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.modal-body label{font-size:13px;color:#222}
+.modal-body input,.modal-body select{width:100%;padding:8px;border-radius:8px;border:1px solid var(--border);margin-top:6px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.modal .btn-link{background:#111;color:#fff;border:none;padding:8px 12px}
+
+/* habit type tag */
+.type-tag{display:inline-block;font-size:11px;color:var(--muted);background:rgba(0,0,0,0.03);padding:4px 8px;border-radius:999px;margin-left:8px}
 @media(min-width:900px){
   main{grid-template-columns:1fr 420px}
 }

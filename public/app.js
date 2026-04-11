@@ -308,7 +308,7 @@ function loadJournal(){
 }
 
 // Setup event handlers
-function init(){
+async function init(){
   console.log('habit app init');
   // trace clicks for debugging (remove later)
   document.body.addEventListener('click', (e) => {
@@ -318,12 +318,13 @@ function init(){
       console.log('click-trace:', tgt.tagName, tgt.id || tgt.className, tgt);
     }
   }, {capture:true});
-  loadHabits();
+
+  // ensure habits are loaded before rendering
+  await loadHabits();
   renderHabitsGrid();
   loadJournal();
 
-  // Add habit via button + prompt (simpler UX)
- document.addEventListener('DOMContentLoaded', () => {
+  // Add habit via button (attach once — init runs on DOMContentLoaded)
   const addBtn = document.getElementById('open-add-habit');
   if(addBtn){
     addBtn.addEventListener('click', () => {
@@ -332,7 +333,6 @@ function init(){
       catch(err){ console.error('openHabitModal error', err); }
     });
   }
-});
 
   // Month picker and navigation (guarded)
   const monthPicker = document.getElementById('month-picker');
